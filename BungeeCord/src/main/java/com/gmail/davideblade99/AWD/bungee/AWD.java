@@ -23,7 +23,7 @@ import java.io.IOException;
 
 public final class AWD extends Plugin implements Listener {
 
-    private final static String[] SUPPORTED_VERSIONS = {"1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19", "1.20", "1.21"};
+    private final static String[] TESTED_VERSIONS = {"1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19", "1.20", "1.21"};
 
     private final static String CHANNEL_1_13 = "wdl:init"; // From 1.13
     private final static String OLD_CHANNEL = "wdl|init"; // Up to 1.12
@@ -51,7 +51,7 @@ public final class AWD extends Plugin implements Listener {
         });
 
         if (!checkVersion()) {
-            MessageUtil.sendMessage("&cThis version has been tested on the following BungeeCord versions:" + String.join(", ", SUPPORTED_VERSIONS));
+            MessageUtil.sendMessage("&cThis version has been tested on the following BungeeCord versions:" + String.join(", ", TESTED_VERSIONS));
             MessageUtil.sendMessage("The server is on a different version and the plugin may not work properly");
         }
 
@@ -149,7 +149,7 @@ public final class AWD extends Plugin implements Listener {
     private boolean checkVersion() {
         final String serverVersion = getProxy().getVersion();
 
-        for (String version : SUPPORTED_VERSIONS)
+        for (String version : TESTED_VERSIONS)
             if (serverVersion.contains(version))
                 return true;
 
