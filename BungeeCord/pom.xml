@@ -16,13 +16,15 @@
     <properties>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
+        <!-- BungeeCord API compiled against; GitHub Actions sets it to every supported version -->
+        <bungeecord-api.version>1.8-SNAPSHOT</bungeecord-api.version>
     </properties>
 
     <repositories>
         <!-- BungeeCord -->
         <repository>
             <id>bungeecord-repo</id>
-            <url>https://oss.sonatype.org/content/repositories/snapshots</url>
+            <url>https://hub.spigotmc.org/nexus/content/groups/public/</url>
         </repository>
     </repositories>
 
@@ -31,15 +33,7 @@
         <dependency>
             <groupId>net.md-5</groupId>
             <artifactId>bungeecord-api</artifactId>
-            <version>1.8-SNAPSHOT</version>
-            <type>jar</type>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>net.md-5</groupId>
-            <artifactId>bungeecord-api</artifactId>
-            <version>1.8-SNAPSHOT</version>
-            <type>javadoc</type>
+            <version>${bungeecord-api.version}</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
