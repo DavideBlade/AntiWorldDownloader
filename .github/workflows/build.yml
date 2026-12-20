@@ -1,0 +1,130 @@
+name: Build
+
+# Every push and pull request is built and compiled against every supported API version
+on:
+  push:
+    # A change only to these files needs no build (GitHub never applies this filter to tags)
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+# A new push stops the run still going for the same branch or tag
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The workflow only reads the repository: it publishes nothing
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    outputs:
+      class-version: ${{ steps.bytecode.outputs.class-version }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Build
+        run: mvn -B -ntp verify
+
+      # Only the Spigot module: the Velocity classes in the same jar are loaded by Velocity alone
+      - name: Find the Java version the Spigot classes need
+        id: bytecode
+        run: python3 .github/scripts/class-version.py Bukkit/target/awd-bukkit-*.jar >> "$GITHUB_OUTPUT"
+
+  # Supported API versions of each platform, kept in one file so that every job uses the same list
+  versions:
+    name: Supported versions
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.read.outputs.api }}
+      spigot: ${{ steps.read.outputs.spigot }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One matrix entry per platform and version: the Maven module to compile and the pom property of its API version
+      - name: Read the list
+        id: read
+        run: |
+          echo "api=$(jq -c '
+            [(.spigot[] | {platform: "Spigot", module: "Bukkit", property: "spigot-api.version", version: .}),
+             (.bungeecord[] | {platform: "BungeeCord", module: "BungeeCord", property: "bungeecord-api.version", version: .}),
+             (.velocity[] | {platform: "Velocity", module: "Velocity", property: "velocity-api.version", version: .})]
+          ' .github/supported-versions.json)" >> "$GITHUB_OUTPUT"
+          echo "spigot=$(jq -c .spigot .github/supported-versions.json)" >> "$GITHUB_OUTPUT"
+
+  # A class or method missing in an old API, or removed from a new one, is a compile error here
+  api:
+    name: ${{ matrix.api.platform }} API ${{ matrix.api.version }}
+    needs: versions
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(needs.versions.outputs.api) }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Compile against this API
+        env:
+          MODULE: ${{ matrix.api.module }}
+          PROPERTY: ${{ matrix.api.property }}
+          VERSION: ${{ matrix.api.version }}
+        run: mvn -B -ntp -pl "$MODULE" -D"$PROPERTY=$VERSION" compile
+
+  # The Spigot classes must run on every Java each supported server accepts, down to the oldest one.
+  # For each Minecraft version, BuildTools publishes that range as class file versions (52 = Java 8, 69 = Java 25);
+  # versions up to 1.11.2 publish none and run on Java 8.
+  java:
+    name: Java of the supported Spigot servers
+    needs: [versions, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare the classes with each server
+        env:
+          VERSIONS: ${{ needs.versions.outputs.spigot }}
+          CLASS_VERSION: ${{ needs.build.outputs.class-version }}
+        run: |
+          echo "| Server | Java it accepts | Runs the Spigot classes (Java $((CLASS_VERSION - 44))) on all of them? |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for version in $(echo "$VERSIONS" | jq -r '.[]'); do
+            range=$(curl -fsSL "https://hub.spigotmc.org/versions/$version.json" | jq -r '.javaVersions // [52, null] | "\(.[0]) \(.[1] // "")"')
+            set -- $range
+            newest=${2:+$(($2 - 44))}
+            if [ "$CLASS_VERSION" -le "$1" ]; then
+              runs=yes
+            else
+              runs=no
+              failed=1
+              echo "::error::Spigot $version runs on Java $(($1 - 44)) to ${newest:-?}, the Spigot classes need Java $((CLASS_VERSION - 44))"
+            fi
+            echo "| $version | $(($1 - 44)) to ${newest:-?} | $runs |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $failed
