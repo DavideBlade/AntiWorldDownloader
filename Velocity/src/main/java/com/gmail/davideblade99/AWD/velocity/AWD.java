@@ -36,7 +36,7 @@ import java.util.List;
 @Plugin(id = AWDInfo.ID, name = AWDInfo.NAME, version = AWDInfo.VERSION, url = AWDInfo.WEBSITE, description = AWDInfo.DESCRIPTION, authors = {AWDInfo.AUTHOR})
 public final class AWD {
 
-    public static final LegacyChannelIdentifier OLD_CHANNEL = new LegacyChannelIdentifier("wdl|init"); // Up to 1.12
+    public static final LegacyChannelIdentifier OLD_CHANNEL = new LegacyChannelIdentifier("WDL|INIT"); // Up to 1.12
     public static final MinecraftChannelIdentifier CHANNEL_1_13 = MinecraftChannelIdentifier.from("wdl:init"); // From 1.13
 
     private final static String PREFIX = "&e[&c&lAntiWorldDownloader&e] ";
