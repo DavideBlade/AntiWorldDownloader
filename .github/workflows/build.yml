@@ -98,7 +98,14 @@ jobs:
           MODULE: ${{ matrix.api.module }}
           PROPERTY: ${{ matrix.api.property }}
           VERSION: ${{ matrix.api.version }}
-        run: mvn -B -ntp -pl "$MODULE" -D"$PROPERTY=$VERSION" compile
+        # Up to 3 attempts, in case a Maven repository refuses downloads because of too many requests at once
+        run: |
+          for attempt in 1 2 3; do
+            mvn -B -ntp -pl "$MODULE" -D"$PROPERTY=$VERSION" compile && exit 0
+            echo "::warning::Attempt $attempt of 3 failed"
+            [ "$attempt" = 3 ] || sleep 30
+          done
+          exit 1
 
   # The Spigot classes must run on every Java each supported server accepts, down to the oldest one.
   # For each Minecraft version, BuildTools publishes that range as class file versions (52 = Java 8, 69 = Java 25);
