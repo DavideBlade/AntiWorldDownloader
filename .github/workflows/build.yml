@@ -76,6 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Maven Central refuses some downloads (429) when every job starts at once, so the jobs run in two waves
+      max-parallel: 20
       matrix:
         api: ${{ fromJSON(needs.versions.outputs.api) }}
     steps:
